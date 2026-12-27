@@ -83,6 +83,10 @@ overlay_extra_wire_selectable                  overlay_extra_wire.hlsl SELECT
 overlay_extra_wire_object_selectable           overlay_extra_wire.hlsl OBJECT_WIRE SELECT
 overlay_extra_point_selectable                 overlay_extra_point.hlsl SELECT
 overlay_wireframe_selectable                   overlay_wireframe.hlsl SELECT
+overlay_image                                  overlay_image.hlsl
+overlay_image_selectable                       overlay_image.hlsl SELECT
+overlay_image_depth_bias                       overlay_image.hlsl DEPTH_BIAS
+overlay_image_depth_bias_selectable            overlay_image.hlsl DEPTH_BIAS SELECT
 overlay_depth_mesh_conservative                overlay_depth_mesh.hlsl
 overlay_depth_mesh_conservative_selectable     overlay_depth_mesh.hlsl SELECT
 select_id_flat                                 select_id.hlsl
