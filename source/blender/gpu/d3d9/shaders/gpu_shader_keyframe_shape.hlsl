@@ -92,8 +92,9 @@ VertOut vert(VertIn v)
                         floor(ext_radius * SQUARE_SCALE + 0.5),
                         -LINE_FALLOFF);
 
-  /* Quad corner: half the point size in pixels around the center. */
-  pos.xy += v.corner * point_size / ViewportSize * pos.w;
+  /* Quad corner: half the point size in pixels around the center. `ViewportSize` can't be used
+   * for it, icons set it to -1 (unknown). */
+  pos.xy += v.corner * point_size * abs(gpu_d3d9_pixel_ofs.xy) * pos.w;
   o.position = gpu_position(pos);
   o.color = v.color;
   o.outline_color = v.outline_color;
