@@ -34,6 +34,7 @@ GPU_SHADER_CREATE_END()
  * in fragment shaders (Direct3D 9) use a cheaper version. */
 GPU_SHADER_CREATE_INFO(overlay_background_simple)
 DO_STATIC_COMPILATION()
+PUSH_CONSTANT(bool, opaque_render)
 ADDITIONAL_INFO(overlay_background)
 GPU_SHADER_CREATE_END()
 

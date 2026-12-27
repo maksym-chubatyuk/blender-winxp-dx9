@@ -18,6 +18,7 @@ float bg_type;
 float4 color_override;
 float vignette_enabled;
 float vignette_aperture;
+float opaque_render;
 sampler2D color_buffer : register(s0);
 
 struct VertIn {
@@ -62,7 +63,8 @@ float4 frag(VertOut v) : COLOR0
 {
   float alpha = tex2D(color_buffer, v.uv).a;
   float3 bg_col = lerp(v.base_col, color_override.rgb, color_override.a);
-  return float4(bg_col * (1.0 - alpha), (alpha == 1.0) ? 1.0 : 1.0 - alpha);
+  /* Zero alpha clears what's behind the objects: reference images, the clipping region. */
+  return float4(bg_col * (1.0 - alpha), (alpha == 1.0) ? opaque_render : 1.0 - alpha);
 }
 #else
 float4 frag(VertOut v) : COLOR0

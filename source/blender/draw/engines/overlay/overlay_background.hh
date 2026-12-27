@@ -110,6 +110,11 @@ class Background : Overlay {
     bg_ps_.push_constant("color_override", color_override);
     bg_ps_.push_constant("bg_type", background_type);
     bg_ps_.push_constant("vignette_enabled", false);
+    if (simple) {
+      /* The depth can't be sampled there to tell objects from an opaque background. Only solid
+       * and wireframe shading leave the background transparent. */
+      bg_ps_.push_constant("opaque_render", !(state.v3d && state.v3d->shading.type <= OB_SOLID));
+    }
     bg_ps_.draw_procedural(GPU_PRIM_TRIS, 1, 3);
 
     if (state.vignette_enabled) {
