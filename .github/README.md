@@ -1,9 +1,10 @@
 Blender for Windows XP
 ======================
 
-An unofficial port of [Blender](https://www.blender.org) 5.2.2 LTS to 32-bit Windows XP and
+An unofficial port of [Blender](https://www.blender.org) 5.3.1 to 32-bit Windows XP and
 Direct3D 9 graphics hardware. It is not affiliated with or endorsed by the Blender Foundation, so
-please don't report its problems to them.
+please report its problems [here](https://github.com/maksym-chubatyuk/blender-winxp-dx9/issues) and
+not to them.
 
 What the port adds
 ------------------
@@ -27,8 +28,8 @@ Requirements
 - A CPU with SSE2 (Pentium 4 or newer).
 - A Direct3D 9 GPU with Shader Model 2.0 and floating point render targets (Radeon 9600 or newer).
 
-Tested on a Pentium 4 2.8 GHz with 1 GB of RAM and a Radeon 9600 XT, where MECHAZYIU renders a
-960x540 frame with 64 samples in about 19 seconds.
+Tested on a Pentium 4 3.2 GHz with 1 GB of RAM and a Radeon 9600 XT, where MECHAZYIU renders a
+960x540 frame with 64 samples in 15 to 19 seconds.
 
 Building
 --------
