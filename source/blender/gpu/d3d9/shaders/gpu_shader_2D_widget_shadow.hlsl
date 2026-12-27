@@ -2,7 +2,7 @@
  *
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
-/** UI widget shadow, see `gpu_shader_2D_widget_shadow_vert.glsl`. */
+/** UI widget shadow, see `gpu_shader_widget_shadow.bsl.hh`. */
 
 #include "d3d9_common.hlsl"
 

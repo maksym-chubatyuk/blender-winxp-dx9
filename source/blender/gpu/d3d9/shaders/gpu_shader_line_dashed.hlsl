@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
 /**
- * Dashed lines, see `gpu_shader_2D_line_dashed_frag.glsl`.
+ * Dashed lines, see `dashed_line_frag` in `gpu_shader_simple.bsl.hh`.
  *
  * Without flat interpolation the line start can't be passed to the fragment shader: dashes are
  * computed from the screen position along the dominant axis of the line instead.

@@ -16,7 +16,7 @@
 #include "draw_common.hlsl"
 
 /* WorldData, the integers are cavity_sample_start/end, matcap_orientation, use_specular. */
-// d3d9-ubo world_data ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff iiff ffff ffff ibfi ffff
+// d3d9-ubo world_data ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff iiff ffff ffff ibbf ffff
 float4 world_data__4[13]; /* lights[4] (direction, specular, diffuse + wrap), ambient. */
 sampler2D normal_tx : register(s4);
 sampler2D material_tx : register(s5);

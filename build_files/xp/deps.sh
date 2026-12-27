@@ -8,6 +8,8 @@
 #
 # Usage: build_files/xp/deps.sh            build everything not built yet
 #        build_files/xp/deps.sh tiff oiio  (re)build only these
+# Libraries whose version or patches changed since they were built are built again, together
+# with the ones that use them.
 #
 # Output: $XP_BUILD_DIR/deps/install (default build_xp/ in the source root).
 
@@ -28,9 +30,15 @@ mkdir -p "$DL" "$SRC" "$BLD" "$PREFIX"
 
 log() { printf '\033[1;36m[deps]\033[0m %s\n' "$*"; }
 
-# fetch NAME -> extracts the pinned source once, prints its directory.
+# dep_stamp NAME -> identifies the pinned source and its patches.
+dep_stamp() {
+  cmake -DNAME="$1" -P "$HERE/dep_info.cmake"
+  find "$HERE/patches" -name "${1,,}_*.diff" -print0 | sort -z | xargs -0r cat | md5sum
+}
+
+# fetch NAME -> extracts the pinned source once per version, prints its directory.
 fetch() {
-  local name=$1 info uri htype hash file dir
+  local name=$1 info uri htype hash file dir stamp
   info=$(cmake -DNAME="$name" -P "$HERE/dep_info.cmake")
   read -r uri htype hash file <<<"$info"
   [ -n "$file" ] || file=$(basename "$uri")
@@ -49,7 +57,9 @@ fetch() {
     [ "$sum" = "$hash" ] || { echo "hash mismatch for $file" >&2; exit 1; }
   fi
   dir=$SRC/$name
-  if [ ! -d "$dir" ]; then
+  stamp=$(dep_stamp "$name")
+  if [ ! -d "$dir" ] || [ "$(cat "$dir.stamp" 2>/dev/null)" != "$stamp" ]; then
+    rm -rf "$dir" "$dir.tmp"
     mkdir -p "$dir.tmp"
     tar -xf "$DL/$file" -C "$dir.tmp" --strip-components=1
     # MinGW / XP fixes: patches/<name>_*.diff, applied once on extraction.
@@ -60,6 +70,7 @@ fetch() {
       patch -d "$dir.tmp" -p1 -s <"$p"
     done
     mv "$dir.tmp" "$dir"
+    printf '%s\n' "$stamp" >"$dir.stamp"
   fi
   echo "$dir"
 }
@@ -222,8 +233,8 @@ dep_minizipng() {
   local s
   s=$(fetch MINIZIPNG)
   cmake_dep minizipng "$s" -DMZ_ZLIB=ON -DMZ_BZIP2=OFF -DMZ_LZMA=OFF -DMZ_ZSTD=OFF \
-    -DMZ_OPENSSL=OFF -DMZ_PKCRYPT=OFF -DMZ_WZAES=OFF -DMZ_SIGNING=OFF -DMZ_FETCH_LIBS=OFF \
-    -DMZ_ICONV=OFF -DMZ_LIBCOMP=OFF -DMZ_LIBBSC=OFF -DMZ_COMPAT=OFF \
+    -DMZ_PPMD=OFF -DMZ_OPENSSL=OFF -DMZ_PKCRYPT=OFF -DMZ_WZAES=OFF -DMZ_SIGNING=OFF \
+    -DMZ_FETCH_LIBS=OFF -DMZ_ICONV=OFF -DMZ_LIBCOMP=OFF -DMZ_LIBBSC=OFF -DMZ_COMPAT=OFF \
     -DCMAKE_INSTALL_INCLUDEDIR="$PREFIX/include/minizip-ng"
 }
 
@@ -251,18 +262,36 @@ dep_ocio() {
 ALL_DEPS=(zlib png jpeg zstd brotli freetype fmt imath deflate openjph openexr tiff robinmap eigen expat
   yamlcpp pystring minizipng ocio oiio opensubdiv)
 
+# Names in versions.cmake that differ from the ones here.
+declare -A PINNED_NAME=([oiio]=OPENIMAGEIO [ocio]=OPENCOLORIO)
+# Libraries that use another one, which changes with it.
+declare -A USES=([png]="zlib" [brotli]="" [freetype]="zlib png brotli" [openexr]="imath deflate openjph"
+  [tiff]="zlib jpeg" [minizipng]="zlib" [ocio]="imath expat yamlcpp pystring minizipng"
+  [oiio]="zlib png jpeg tiff fmt imath openexr robinmap ocio")
+
+declare -A REBUILT=()
+build() {
+  log "build $1"
+  "dep_$1"
+  dep_stamp "${PINNED_NAME[$1]:-${1^^}}" >"$BLD/$1.done"
+  REBUILT[$1]=1
+}
+
+up_to_date() {
+  local used
+  [ "$(cat "$BLD/$1.done" 2>/dev/null)" = "$(dep_stamp "${PINNED_NAME[$1]:-${1^^}}")" ] || return 1
+  for used in ${USES[$1]:-}; do
+    [ -z "${REBUILT[$used]:-}" ] || return 1
+  done
+}
+
 if [ $# -gt 0 ]; then
   for d in "$@"; do
-    log "build $d"
-    "dep_$d"
-    touch "$BLD/$d.done"
+    build "$d"
   done
 else
   for d in "${ALL_DEPS[@]}"; do
-    [ -f "$BLD/$d.done" ] && continue
-    log "build $d"
-    "dep_$d"
-    touch "$BLD/$d.done"
+    up_to_date "$d" || build "$d"
   done
 fi
 log "done: $PREFIX"

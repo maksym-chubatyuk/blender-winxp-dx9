@@ -118,7 +118,7 @@ NODE_DEFINE(Integrator)
 
   SOCKET_BOOLEAN(caustics_reflective, "Reflective Caustics", true);
   SOCKET_BOOLEAN(caustics_refractive, "Refractive Caustics", true);
-  SOCKET_FLOAT(filter_glossy, "Filter Glossy", 0.0f);
+  SOCKET_FLOAT(filter_glossy, "Filter Glossy", 1.0f);
 
   SOCKET_BOOLEAN(use_direct_light, "Use Direct Light", true);
   SOCKET_BOOLEAN(use_indirect_light, "Use Indirect Light", true);
@@ -166,6 +166,7 @@ NODE_DEFINE(Integrator)
   denoiser_type_enum.insert("none", DENOISER_NONE);
   denoiser_type_enum.insert("optix", DENOISER_OPTIX);
   denoiser_type_enum.insert("openimagedenoise", DENOISER_OPENIMAGEDENOISE);
+  denoiser_type_enum.insert("dlss", DENOISER_DLSS);
 
   static NodeEnum denoiser_prefilter_enum;
   denoiser_prefilter_enum.insert("none", DENOISER_PREFILTER_NONE);
@@ -214,6 +215,10 @@ void Integrator::device_update(Device *device, DeviceScene *dscene, Scene *scene
       scene->update_stats->integrator.times.add_entry({"device_update", time});
     }
   });
+
+  if (use_denoise && denoiser_type == DENOISER_DLSS) {
+    use_pixel_jitter = true;
+  }
 
   KernelIntegrator *kintegrator = &dscene->data.integrator;
 
@@ -264,6 +269,9 @@ void Integrator::device_update(Device *device, DeviceScene *dscene, Scene *scene
       break;
     }
   }
+
+  /* TODO(sergey): Treat Gaussian splats as semi-transparent objects. */
+  /* It will allow accumulation of transparency in the intersect_shadows_all(). */
 
   kintegrator->volume_ray_marching = volume_ray_marching;
   kintegrator->volume_max_steps = volume_max_steps;
@@ -390,7 +398,8 @@ void Integrator::device_update(Device *device, DeviceScene *dscene, Scene *scene
     dscene->sample_pattern_lut.copy_to_device();
   }
 
-  kintegrator->has_shadow_catcher = scene->has_shadow_catcher();
+  scene_has_shadow_catcher_ = scene->has_shadow_catcher();
+  kintegrator->has_shadow_catcher = scene_has_shadow_catcher_;
 
   if (use_pixel_jitter) {
     if (use_custom_pixel_jitter_sample) {
@@ -454,9 +463,9 @@ void Integrator::tag_update(Scene *scene, const uint32_t flag)
   }
 }
 
-uint Integrator::get_kernel_features() const
+uint64_t Integrator::get_kernel_features() const
 {
-  uint kernel_features = 0;
+  uint64_t kernel_features = 0;
 
   if (ao_additive_factor != 0.0f) {
     kernel_features |= KERNEL_FEATURE_AO_ADDITIVE;
@@ -476,7 +485,7 @@ AdaptiveSampling Integrator::get_adaptive_sampling() const
   adaptive_sampling.use = use_adaptive_sampling;
 
   /* Disable sample count pass with upscaling. */
-  if (use_denoise && denoiser_upscale_factor != 1.0f) {
+  if (use_denoise && (denoiser_upscale_factor != 1.0f || denoiser_type == DENOISER_DLSS)) {
     adaptive_sampling.use = false;
   }
 
@@ -548,6 +557,12 @@ DenoiseParams Integrator::get_denoise_params() const
   denoise_params.nlm_strength = denoiser_nlm_strength;
   denoise_params.nlm_feature_strength = denoiser_nlm_feature_strength;
   denoise_params.nlm_relative_pca = denoiser_nlm_relative_pca;
+
+  if (scene_has_shadow_catcher_) {
+    /* Disable upscaling with shadow catcher, since not all passes required for shadow catcher
+     * compositing can be upscaled currently. */
+    denoise_params.upscale_factor = 1.0f;
+  }
 
   return denoise_params;
 }

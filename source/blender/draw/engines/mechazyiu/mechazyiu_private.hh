@@ -36,6 +36,10 @@ struct Scene;
 struct View3D;
 struct World;
 
+namespace draw {
+class Manager;
+}  // namespace draw
+
 namespace gpu {
 class Texture;
 }
@@ -48,14 +52,14 @@ namespace mechazyiu {
 
 /** An image read by a material: one of its channels (scalar maps) or its color. */
 struct MapTexture {
-  gpu::Texture **texture = nullptr;
+  gpu::Texture *texture = nullptr;
   GPUSamplerState sampler = GPUSamplerState::default_sampler();
   /** 0 to 3: red to alpha. */
   int channel = 0;
 
   bool valid() const
   {
-    return texture && *texture;
+    return texture != nullptr;
   }
 };
 
@@ -70,7 +74,7 @@ struct MaterialData {
   float f0 = 0.04f;
   float3 emission = float3(0.0f);
   /** Image multiplying the base color (the image texture linked to it). */
-  gpu::Texture **texture = nullptr;
+  gpu::Texture *texture = nullptr;
   GPUSamplerState sampler = GPUSamplerState::default_sampler();
   /** The alpha of the image multiplies `alpha` (the image's alpha output is linked to it). */
   bool texture_alpha = false;
@@ -107,7 +111,8 @@ struct MaterialData {
   }
 };
 
-MaterialData material_data_get(const Material *material);
+/** The images are held by the manager until its next sync. */
+MaterialData material_data_get(draw::Manager &manager, const Material *material);
 
 /** \} */
 

@@ -9,7 +9,7 @@
 #include <cstdio>
 
 #include "BLI_set.hh"
-#include "BLI_string.h"
+#include "BLI_string.hh"
 
 #include "gpu_capabilities_private.hh"
 #include "gpu_platform_private.hh"
@@ -519,6 +519,11 @@ Fence *D3D9Backend::fence_alloc()
   return new D3D9Fence();
 }
 
+WorkInFlight *D3D9Backend::work_in_flight_alloc(unsigned int max_in_flight)
+{
+  return new D3D9WorkInFlight(max_in_flight);
+}
+
 FrameBuffer *D3D9Backend::framebuffer_alloc(const char *name)
 {
   return new D3D9FrameBuffer(name);
@@ -567,6 +572,17 @@ StorageBuf *D3D9Backend::storagebuf_alloc(size_t size, GPUUsageType /*usage*/, c
 VertBuf *D3D9Backend::vertbuf_alloc()
 {
   return new D3D9VertBuf();
+}
+
+TopLevelAS *D3D9Backend::tlas_alloc(const char * /*name*/)
+{
+  /* No ray queries on SM2.0. */
+  return nullptr;
+}
+
+BottomLevelAS *D3D9Backend::blas_alloc(const char * /*name*/)
+{
+  return nullptr;
 }
 
 void D3D9Backend::compute_dispatch(int /*groups_x_len*/,

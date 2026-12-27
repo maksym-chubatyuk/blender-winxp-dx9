@@ -2,7 +2,7 @@
  *
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
-/** Rounded corners between editors, see `gpu_shader_2D_area_borders_vert.glsl`. */
+/** Rounded corners between editors, see `gpu_shader_area_borders.bsl.hh`. */
 
 #include "d3d9_common.hlsl"
 

@@ -14,6 +14,7 @@
 
 #include "BKE_colorband.hh"
 #include "BKE_image.hh"
+#include "BKE_image_gpu.hh"
 #include "BKE_light.h"
 #include "BKE_node_legacy_types.hh"
 #include "BKE_node_runtime.hh"
@@ -31,6 +32,8 @@
 #include "IMB_imbuf_types.hh"
 
 #include "NOD_shader.h"
+
+#include "draw_manager.hh"
 
 #include "mechazyiu_private.hh"
 
@@ -118,12 +121,14 @@ static const bNode *input_image_node(const bNode &node, StringRef identifier)
   return &image_node;
 }
 
-static void map_texture_set(MapTexture &map, const bNode &image_node)
+static void map_texture_set(draw::Manager &manager, MapTexture &map, const bNode &image_node)
 {
   Image *image = reinterpret_cast<Image *>(image_node.id);
   const NodeTexImage *storage = static_cast<const NodeTexImage *>(image_node.storage);
   ImageUser iuser = storage->iuser;
-  map.texture = BKE_image_get_gpu_material_texture(image, &iuser, false).texture;
+  map.texture = BKE_image_acquire_gpu_material_texture(image, &iuser, false, false).texture;
+  /* Released at the next sync, the passes using it are recreated then. */
+  manager.hold_texture(map.texture);
 
   GPUSamplerState &sampler = map.sampler;
   sampler = GPUSamplerState::default_sampler();
@@ -148,10 +153,12 @@ static void map_texture_set(MapTexture &map, const bNode &image_node)
   sampler.extend_yz = extend;
 }
 
-static void material_texture_set(MaterialData &data, const bNode &image_node)
+static void material_texture_set(draw::Manager &manager,
+                                 MaterialData &data,
+                                 const bNode &image_node)
 {
   MapTexture map;
-  map_texture_set(map, image_node);
+  map_texture_set(manager, map, image_node);
   data.texture = map.texture;
   data.sampler = map.sampler;
 }
@@ -171,7 +178,10 @@ static const bNode *image_node_of(const bNodeSocket *from)
  * Scalar input read from an image: its color (red), its alpha, or a channel separated by a
  * Separate Color node (packed maps). False when not linked to an image.
  */
-static bool scalar_map_read(const bNode &node, StringRef identifier, MapTexture &r_map)
+static bool scalar_map_read(draw::Manager &manager,
+                            const bNode &node,
+                            StringRef identifier,
+                            MapTexture &r_map)
 {
   const bNodeSocket *from = input_link_get(input_find(node, identifier));
   if (from == nullptr) {
@@ -201,13 +211,13 @@ static bool scalar_map_read(const bNode &node, StringRef identifier, MapTexture 
   if (image_node == nullptr) {
     return false;
   }
-  map_texture_set(r_map, *image_node);
+  map_texture_set(manager, r_map, *image_node);
   r_map.channel = channel;
   return true;
 }
 
 /** Tangent space normal map: Normal Map node with an image. */
-static void normal_map_read(MaterialData &data, const bNode &node)
+static void normal_map_read(draw::Manager &manager, MaterialData &data, const bNode &node)
 {
   const bNodeSocket *from = input_link_get(input_find(node, "Normal"));
   if (from == nullptr || from->owner_node().type_legacy != SH_NODE_NORMAL_MAP) {
@@ -223,15 +233,18 @@ static void normal_map_read(MaterialData &data, const bNode &node)
   if (image_node == nullptr) {
     return;
   }
-  map_texture_set(data.normal_map, *image_node);
+  map_texture_set(manager, data.normal_map, *image_node);
   data.normal_strength = input_float(normal_map, "Strength", 1.0f);
 }
 
-static void base_color_read(MaterialData &data, const bNode &node, StringRef identifier)
+static void base_color_read(draw::Manager &manager,
+                            MaterialData &data,
+                            const bNode &node,
+                            StringRef identifier)
 {
   if (const bNode *image_node = input_image_node(node, identifier)) {
     data.base_color = float3(1.0f);
-    material_texture_set(data, *image_node);
+    material_texture_set(manager, data, *image_node);
   }
   else {
     data.base_color = input_color(node, identifier, data.base_color);
@@ -242,11 +255,14 @@ static void base_color_read(MaterialData &data, const bNode &node, StringRef ide
  * Alpha input: its value, or an image linked to it (`coverage_map`, also `texture_alpha` when it
  * is the alpha of the base color's image).
  */
-static void alpha_read(MaterialData &data, const bNode &node, StringRef identifier)
+static void alpha_read(draw::Manager &manager,
+                       MaterialData &data,
+                       const bNode &node,
+                       StringRef identifier)
 {
   data.alpha = input_float(node, identifier, 1.0f);
   MapTexture coverage;
-  if (!scalar_map_read(node, identifier, coverage)) {
+  if (!scalar_map_read(manager, node, identifier, coverage)) {
     return;
   }
   data.coverage_map = coverage;
@@ -255,7 +271,7 @@ static void alpha_read(MaterialData &data, const bNode &node, StringRef identifi
 }
 
 /** Read the BSDF of a shader socket (output socket of a shader node). */
-static MaterialData shader_read(const bNodeSocket *shader, int depth)
+static MaterialData shader_read(draw::Manager &manager, const bNodeSocket *shader, int depth)
 {
   MaterialData data;
   if (shader == nullptr || depth > 8) {
@@ -264,32 +280,32 @@ static MaterialData shader_read(const bNodeSocket *shader, int depth)
   const bNode &node = shader->owner_node();
   switch (node.type_legacy) {
     case SH_NODE_BSDF_PRINCIPLED: {
-      base_color_read(data, node, "Base Color");
+      base_color_read(manager, data, node, "Base Color");
       data.metallic = input_float(node, "Metallic", 0.0f);
       data.roughness = input_float(node, "Roughness", 0.5f);
-      if (scalar_map_read(node, "Metallic", data.metallic_map)) {
+      if (scalar_map_read(manager, node, "Metallic", data.metallic_map)) {
         data.metallic = 1.0f;
       }
-      if (scalar_map_read(node, "Roughness", data.roughness_map)) {
+      if (scalar_map_read(manager, node, "Roughness", data.roughness_map)) {
         data.roughness = 1.0f;
       }
-      normal_map_read(data, node);
+      normal_map_read(manager, data, node);
       const float ior = input_float(node, "IOR", 1.5f);
       const float level = input_float(node, "Specular IOR Level", 0.5f);
       data.f0 = math::square((ior - 1.0f) / (ior + 1.0f)) * 2.0f * level;
-      alpha_read(data, node, "Alpha");
+      alpha_read(manager, data, node, "Alpha");
       data.emission = input_color(node, "Emission Color", float3(0.0f)) *
                       input_float(node, "Emission Strength", 0.0f);
       break;
     }
     case SH_NODE_BSDF_DIFFUSE:
-      base_color_read(data, node, "Color");
+      base_color_read(manager, data, node, "Color");
       data.roughness = 1.0f;
       data.f0 = 0.0f;
       break;
     case SH_NODE_BSDF_GLOSSY:
     case SH_NODE_BSDF_METALLIC:
-      base_color_read(data, node, node.type_legacy == SH_NODE_BSDF_GLOSSY ? "Color" : "Base Color");
+      base_color_read(manager, data, node, node.type_legacy == SH_NODE_BSDF_GLOSSY ? "Color" : "Base Color");
       data.metallic = 1.0f;
       data.roughness = input_float(node, "Roughness", 0.5f);
       break;
@@ -324,10 +340,10 @@ static MaterialData shader_read(const bNodeSocket *shader, int depth)
         {
           continue;
         }
-        data = shader_read(other, depth + 1);
+        data = shader_read(manager, other, depth + 1);
         if (k == 0) {
           MaterialData coverage = data;
-          alpha_read(coverage, node, "Fac");
+          alpha_read(manager, coverage, node, "Fac");
           data.texture_alpha = coverage.texture_alpha;
           data.coverage_map = coverage.coverage_map;
           data.alpha *= coverage.alpha;
@@ -337,8 +353,8 @@ static MaterialData shader_read(const bNodeSocket *shader, int depth)
         }
         return data;
       }
-      const MaterialData a = shader_read(shaders[0], depth + 1);
-      const MaterialData b = shader_read(shaders[1], depth + 1);
+      const MaterialData a = shader_read(manager, shaders[0], depth + 1);
+      const MaterialData b = shader_read(manager, shaders[1], depth + 1);
       if (node.type_legacy == SH_NODE_ADD_SHADER || shaders[0] == nullptr ||
           shaders[1] == nullptr)
       {
@@ -365,13 +381,13 @@ static MaterialData shader_read(const bNodeSocket *shader, int depth)
     }
     default:
       /* Other shaders: their color as a rough dielectric. */
-      base_color_read(data, node, "Color");
+      base_color_read(manager, data, node, "Color");
       break;
   }
   return data;
 }
 
-MaterialData material_data_get(const Material *material)
+MaterialData material_data_get(draw::Manager &manager, const Material *material)
 {
   MaterialData data;
   if (material == nullptr) {
@@ -390,7 +406,7 @@ MaterialData material_data_get(const Material *material)
   }
   ntree->ensure_topology_cache();
   const bool backface_culling = data.backface_culling;
-  data = shader_read(input_link_get(input_find(*output, "Surface")), 0);
+  data = shader_read(manager, input_link_get(input_find(*output, "Surface")), 0);
   data.backface_culling = backface_culling;
   data.blended = blended;
   return data;

@@ -8,7 +8,7 @@
 
 #include <cstring>
 
-#include "BLI_math_base.h"
+#include "BLI_math_base_c.hh"
 
 #include "MEM_guardedalloc.h"
 
@@ -253,6 +253,32 @@ void D3D9Fence::wait()
     Sleep(0);
   }
   signalled_ = false;
+}
+
+/** \} */
+
+/* -------------------------------------------------------------------- */
+/** \name Work in flight
+ * \{ */
+
+void D3D9WorkInFlight::reset()
+{
+  for (D3D9Fence &fence : fences_) {
+    fence.wait();
+  }
+  current_ = 0;
+}
+
+void D3D9WorkInFlight::begin_work()
+{
+  /* The oldest packet, no-op when the fence was never signaled. */
+  fences_[current_].wait();
+}
+
+void D3D9WorkInFlight::end_work()
+{
+  fences_[current_].signal();
+  current_ = (current_ + 1) % fences_.size();
 }
 
 /** \} */

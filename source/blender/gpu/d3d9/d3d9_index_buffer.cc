@@ -96,6 +96,32 @@ void D3D9IndexBuf::update_sub(uint start, uint len, const void *data)
   version_ = next_version();
 }
 
+void D3D9IndexBuf::copy_sub(IndexBuf &source_buf,
+                            uint source_first_index,
+                            uint dest_first_index,
+                            uint index_len)
+{
+  D3D9_HEAP_CHECK_SCOPE("D3D9IndexBuf::copy_sub");
+  D3D9IndexBuf &source = static_cast<D3D9IndexBuf &>(source_buf);
+  BLI_assert(source.index_type() == this->index_type());
+  if (index_len == 0 || source.buffer_get() == nullptr || this->buffer_get() == nullptr) {
+    return;
+  }
+  const uint index_size = is_32bit() ? sizeof(uint32_t) : sizeof(uint16_t);
+  const uint size = index_len * index_size;
+  void *src, *dst;
+  /* Managed buffers are read from their system memory copy. */
+  if (FAILED(source.ibo_->Lock(source_first_index * index_size, size, &src, D3DLOCK_READONLY))) {
+    return;
+  }
+  if (SUCCEEDED(ibo_->Lock(dest_first_index * index_size, size, &dst, 0))) {
+    memcpy(dst, src, size);
+    ibo_->Unlock();
+  }
+  source.ibo_->Unlock();
+  version_ = next_version();
+}
+
 Span<uint32_t> D3D9IndexBuf::host_indices_get()
 {
   D3D9_HEAP_CHECK_SCOPE("D3D9IndexBuf::host_indices_get");

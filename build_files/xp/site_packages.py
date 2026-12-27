@@ -15,6 +15,7 @@ Usage: python3 site_packages.py <site-packages-dir>
 import json
 import pathlib
 import re
+import shutil
 import sys
 import urllib.request
 import zipfile
@@ -33,7 +34,6 @@ PACKAGES = {
     "requests": "REQUESTS_VERSION",
     "attrs": "ATTRS_VERSION",
     "cattrs": "CATTRS_VERSION",
-    "fastjsonschema": "FASTJSONSCHEMA_VERSION",
     "typing-extensions": "TYPING_EXTENSIONS_VERSION",
     "tomli-w": "TOMLI_W_VERSION",
 }
@@ -61,7 +61,9 @@ def universal_wheel_url(name: str, version: str) -> str:
 
 def main() -> None:
     site_packages = pathlib.Path(sys.argv[1])
-    site_packages.mkdir(parents=True, exist_ok=True)
+    # Start over: packages of other versions would stay next to the new ones.
+    shutil.rmtree(site_packages, ignore_errors=True)
+    site_packages.mkdir(parents=True)
     for name, version in pinned_versions().items():
         url = universal_wheel_url(name, version)
         with urllib.request.urlopen(url) as fh:

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
 /**
- * Node editor sockets, see `gpu_shader_2D_node_socket_vert.glsl` and `_frag.glsl`.
+ * Node editor sockets, see `gpu_shader_node_socket.bsl.hh`.
  * Defines: INSTANCED (parameters of up to 32 sockets, indexed by the instance).
  *
  * SM2.0 differences: the shape selects a distance function in the vertex shader (rotation, half

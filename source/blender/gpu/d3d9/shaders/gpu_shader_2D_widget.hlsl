@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
 /**
- * UI widget (round box with outline, emboss and triangles), see `gpu_shader_2D_widget_base.bsl.hh`.
+ * UI widget (round box with outline, emboss and triangles), see `gpu_shader_widget_base.bsl.hh`.
  * Defines: INSTANCED (parameters of up to 6 widgets, indexed by the instance).
  *
  * SM2.0 differences: no derivatives (the aspect ratio correction is dropped, the minimal line width

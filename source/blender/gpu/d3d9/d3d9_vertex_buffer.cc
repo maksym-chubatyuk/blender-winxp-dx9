@@ -8,7 +8,7 @@
 
 #include <cstring>
 
-#include "BLI_math_base.h"
+#include "BLI_math_base_c.hh"
 
 #include "MEM_guardedalloc.h"
 
@@ -387,6 +387,38 @@ void D3D9VertBuf::update_sub(uint start, uint len, const void *data)
   memcpy(data_ + start, data, len);
   flag |= GPU_VERTBUF_DATA_DIRTY;
   buffer_get();
+}
+
+void D3D9VertBuf::copy_sub(VertBuf &source_buf,
+                           uint source_first_vertex,
+                           uint dest_first_vertex,
+                           uint copy_len)
+{
+  D3D9_HEAP_CHECK_SCOPE("D3D9VertBuf::copy_sub");
+  D3D9VertBuf &source = static_cast<D3D9VertBuf &>(source_buf);
+  if (copy_len == 0 || source.buffer_get() == nullptr || this->buffer_get() == nullptr) {
+    return;
+  }
+  /* Both buffers have the same format, so the converted device vertices match as well. */
+  const uint stride = layout_get().stride;
+  BLI_assert(source.layout_get().stride == stride);
+  const uint src_start = source_first_vertex * stride;
+  const uint dst_start = dest_first_vertex * stride;
+  const uint size = copy_len * stride;
+  if (src_start + size > source.vbo_size_ || dst_start + size > vbo_size_) {
+    return;
+  }
+  void *src, *dst;
+  /* Managed buffers are read from their system memory copy. */
+  if (FAILED(source.vbo_->Lock(src_start, size, &src, D3DLOCK_READONLY))) {
+    return;
+  }
+  if (SUCCEEDED(vbo_->Lock(dst_start, size, &dst, 0))) {
+    memcpy(dst, src, size);
+    vbo_->Unlock();
+  }
+  source.vbo_->Unlock();
+  version_++;
 }
 
 void D3D9VertBuf::read(void *data) const

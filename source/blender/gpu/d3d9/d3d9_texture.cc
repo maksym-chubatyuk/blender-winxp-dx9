@@ -12,7 +12,7 @@
 
 #include <cstring>
 
-#include "BLI_math_base.h"
+#include "BLI_math_base_c.hh"
 #include "BLI_math_half.hh"
 #include "BLI_vector.hh"
 
@@ -454,13 +454,9 @@ bool D3D9Texture::init_internal(VertBuf *vbo)
   return true;
 }
 
-bool D3D9Texture::init_internal(gpu::Texture *src,
-                                int mip_offset,
-                                int /*layer_offset*/,
-                                bool /*use_stencil*/)
+bool D3D9Texture::init_internal(gpu::Texture *src, bool /*use_stencil*/)
 {
   source_ = static_cast<D3D9Texture *>(src);
-  view_mip_offset_ = mip_offset;
   device_format_ = source_->device_format_;
   device_w_ = source_->device_w_;
   device_h_ = source_->device_h_;
@@ -714,7 +710,7 @@ IDirect3DSurface9 *D3D9Texture::level_surface(int mip, int layer)
 IDirect3DSurface9 *D3D9Texture::surface_get(int mip, int layer)
 {
   if (source_) {
-    return source_->surface_get(mip + view_mip_offset_, layer);
+    return source_->surface_get(mip + mip_min_, layer);
   }
   if (!ensure_resource(true)) {
     return nullptr;
@@ -1069,7 +1065,7 @@ void D3D9Texture::read(int mip, eGPUDataFormat format, void *r_data)
   const size_t size = read_size_get(mip, format);
   memset(r_data, 0, size);
   if (source_) {
-    source_->read(mip + view_mip_offset_, format, r_data);
+    source_->read(mip + mip_min_, format, r_data);
     return;
   }
   if (device_format_.kind == D3D9TexelKind::DEPTH ||
@@ -1253,12 +1249,6 @@ void D3D9Texture::swizzle_set(const char /*swizzle_mask*/[4])
 {
   /* Not supported, single channel textures are stored as luminance which matches the common
    * "rrr1" swizzle. */
-}
-
-void D3D9Texture::mip_range_set(int min, int max)
-{
-  mip_min_ = min;
-  mip_max_ = max;
 }
 
 /** \} */

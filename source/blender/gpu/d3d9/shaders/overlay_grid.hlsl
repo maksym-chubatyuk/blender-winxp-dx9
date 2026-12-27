@@ -66,25 +66,28 @@ VertOut vert(VertIn v)
     float index = floor(pair * 0.5);
     line_level = STEPS_DRAW - 1.0 - floor(index / num_lines);
     index = fmod(index, num_lines);
-    P = float2(side > 0.5 ? half_lines : -half_lines, index - floor(num_lines * 0.5));
+    /* Lines spread along `axis`, from one end to the other of the other axis. */
+    P = float2(index - half_lines, side > 0.5 ? half_lines : -half_lines);
     P = axis > 0.5 ? P.yx : P;
   }
   else {
     axis = pair;
     line_level = STEPS_DRAW - 1.0;
-    P = float2(half_lines * (side > 0.5 ? -1.0 : 1.0), 0.0);
+    P = float2(side > 0.5 ? half_lines : -half_lines, 0.0);
   }
 
   /* Use the level offset in the 3D viewport. */
-  float use_offset = (sima + flag(grid_flag, 256.0)) > 0.5 ? 0.0 : 1.0;
-  float level = clamp(floor(grid_buf[9].x) + line_level - use_offset, 0.0, STEPS_LEN - 1.0);
-  float step_axis = sima > 0.5 ? 1.0 - axis : axis;
+  float flat_view = (sima + flag(grid_flag, 256.0)) > 0.5 ? 1.0 : 0.0;
+  float level = clamp(floor(grid_buf[9].x) + line_level + flat_view - 1.0, 0.0, STEPS_LEN - 1.0);
   float4 steps = grid_buf[int(level)];
-  float step_size = step_axis < 0.5 ? steps.x : (step_axis < 1.5 ? steps.y : steps.z);
+  float step_size = axis < 0.5 ? steps.x : (axis < 1.5 ? steps.y : steps.z);
+  if (step_size == 0.0) {
+    return o;
+  }
 
   float2 step_offs = grid_buf[8].xy;
   if (show_grid > 0.5) {
-    if (axis < 0.5) {
+    if (axis > 0.5) {
       step_offs.y = floor(step_offs.y / step_size + 0.5) * step_size;
     }
     else {
@@ -102,14 +105,15 @@ VertOut vert(VertIn v)
   if (!is_persp) {
     alpha *= smoothstep(step_size * 0.25, step_size * 0.015625, uniform_buf__97[1].y);
   }
-  float2 coord = P / half_lines;
+  /* No fade at the edges of the views where the grid covers everything. */
+  float2 coord = P / half_lines * (1.0 - flat_view);
   P = step_offs + step_size * P;
 
   float2 clip_rect = grid_buf[8].zw;
   float2 clip_min, clip_max;
   if (sima > 0.5) {
-    clip_min = float2(-1.0, -1.0);
-    clip_max = clip_rect * 2.0 - 1.0;
+    clip_min = float2(0.0, 0.0);
+    clip_max = clip_rect;
   }
   else if (show_grid > 0.5) {
     clip_min = step_offs - clip_rect;
@@ -141,7 +145,7 @@ VertOut vert(VertIn v)
       pos.yz = P;
     }
     else {
-      pos = float3(P * 0.5 + 0.5, flag(grid_flag, 2048.0) > 0.5 ? 0.45 : 0.76);
+      pos = float3(P, flag(grid_flag, 2048.0) > 0.5 ? 0.45 : 0.76);
     }
   }
   else {
@@ -156,7 +160,7 @@ VertOut vert(VertIn v)
   if (show_grid > 0.5 && sima < 0.5 && line_level < STEPS_DRAW - 1.0 && level < STEPS_LEN - 1.0) {
     float4 next_steps = grid_buf[int(level) + 1];
     float next_step = axis < 0.5 ? next_steps.x : next_steps.y;
-    float j = abs(axis < 0.5 ? P.y : P.x) / next_step;
+    float j = abs(axis < 0.5 ? P.x : P.y) / next_step;
     if (abs(floor(j) - j) <= 1e-4) {
       return o;
     }

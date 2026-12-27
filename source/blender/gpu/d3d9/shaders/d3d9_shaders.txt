@@ -8,10 +8,10 @@ gpu_shader_3D_flat_color                       gpu_shader_3D_color.hlsl
 gpu_shader_3D_flat_color_clipped               gpu_shader_3D_color.hlsl
 gpu_shader_3D_smooth_color                     gpu_shader_3D_color.hlsl
 gpu_shader_3D_smooth_color_clipped             gpu_shader_3D_color.hlsl
-gpu_shader_3D_polyline_uniform_color           gpu_shader_3D_color.hlsl UNIFORM_COLOR
-gpu_shader_3D_polyline_uniform_color_clipped   gpu_shader_3D_color.hlsl UNIFORM_COLOR
-gpu_shader_3D_polyline_flat_color              gpu_shader_3D_color.hlsl
-gpu_shader_3D_polyline_smooth_color            gpu_shader_3D_color.hlsl
+gpu_shader_polyline_uniform_color              gpu_shader_3D_color.hlsl UNIFORM_COLOR
+gpu_shader_polyline_uniform_color_clipped      gpu_shader_3D_color.hlsl UNIFORM_COLOR
+gpu_shader_polyline_flat_color                 gpu_shader_3D_color.hlsl
+gpu_shader_polyline_smooth_color               gpu_shader_3D_color.hlsl
 gpu_shader_3D_point_flat_color                 gpu_shader_3D_color.hlsl POINT_SIZE
 gpu_shader_3D_point_uniform_color              gpu_shader_3D_color.hlsl UNIFORM_COLOR POINT_SIZE
 
@@ -25,9 +25,8 @@ gpu_shader_2D_widget_base                      gpu_shader_2D_widget.hlsl
 gpu_shader_2D_widget_base_inst                 gpu_shader_2D_widget.hlsl INSTANCED
 gpu_shader_2D_widget_shadow                    gpu_shader_2D_widget_shadow.hlsl
 gpu_shader_2D_area_borders                     gpu_shader_2D_area_borders.hlsl
-gpu_shader_icon                                gpu_shader_icon.hlsl ICON
-gpu_shader_icon_multi                          gpu_shader_icon.hlsl MULTI
-gpu_shader_2D_image_rect_color                 gpu_shader_icon.hlsl RECT_COLOR
+gpu_shader_icon                                gpu_shader_icon.hlsl MULTI
+gpu_shader_2D_image_rect_color                 gpu_shader_icon.hlsl
 gpu_shader_2D_checker                          gpu_shader_2D_pattern.hlsl CHECKER
 gpu_shader_2D_diag_stripes                     gpu_shader_2D_pattern.hlsl STRIPES
 gpu_shader_3D_line_dashed_uniform_color        gpu_shader_line_dashed.hlsl
@@ -36,7 +35,10 @@ gpu_shader_text                                gpu_shader_text.hlsl
 gpu_shader_2D_node_socket                      gpu_shader_2D_node_socket.hlsl
 gpu_shader_2D_node_socket_inst                 gpu_shader_2D_node_socket.hlsl INSTANCED
 gpu_shader_2D_nodelink                         gpu_shader_2D_nodelink.hlsl
-gpu_shader_2D_point_uniform_size_uniform_color_aa gpu_shader_2D_point_aa.hlsl
+gpu_shader_3D_point_uniform_size_uniform_color_aa gpu_shader_3D_point_aa.hlsl
+gpu_shader_3D_point_uniform_size_uniform_color_aa_clipped gpu_shader_3D_point_aa.hlsl
+gpu_shader_3D_point_uniform_size_uniform_color_outline_aa gpu_shader_3D_point_aa.hlsl OUTLINE
+gpu_shader_3D_point_varying_size_varying_color gpu_shader_3D_point_aa.hlsl VARYING
 
 # Backend internal shaders.
 d3d9_internal_blit                             d3d9_internal_blit.hlsl
@@ -86,6 +88,7 @@ overlay_depth_mesh_conservative_selectable     overlay_depth_mesh.hlsl SELECT
 select_id_flat                                 select_id.hlsl
 select_id_uniform                              select_id.hlsl UNIFORM_ID
 overlay_background_simple                      overlay_background.hlsl SIMPLE
+overlay_clipbound                              overlay_clipbound.hlsl
 gpu_shader_keyframe_shape                      gpu_shader_keyframe_shape.hlsl
 
 overlay_armature_shape_solid                   overlay_armature_shape.hlsl SOLID

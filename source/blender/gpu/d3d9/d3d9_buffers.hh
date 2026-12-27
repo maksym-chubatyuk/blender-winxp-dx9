@@ -13,7 +13,10 @@
 
 #pragma once
 
+#include "BLI_array.hh"
 #include "BLI_vector.hh"
+
+#include "GPU_work_in_flight.hh"
 
 #include "gpu_query.hh"
 #include "gpu_state_private.hh"
@@ -114,6 +117,20 @@ class D3D9Fence : public Fence {
 
  private:
   IDirect3DQuery9 *query_ = nullptr;
+};
+
+/** Limits the number of work packets the driver queues, with a ring of fences. */
+class D3D9WorkInFlight : public WorkInFlight {
+ public:
+  explicit D3D9WorkInFlight(uint max_in_flight) : fences_(max_uu(max_in_flight, 1)) {}
+
+  void reset() override;
+  void begin_work() override;
+  void end_work() override;
+
+ private:
+  Array<D3D9Fence> fences_;
+  int64_t current_ = 0;
 };
 
 }  // namespace blender::gpu

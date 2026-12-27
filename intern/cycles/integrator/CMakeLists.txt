@@ -12,6 +12,7 @@ set(INC_SYS
 set(SRC
   adaptive_sampling.cpp
   denoiser.cpp
+  denoiser_dlss.cpp
   denoiser_nlm.cpp
   denoiser_gpu.cpp
   denoiser_oidn.cpp
@@ -37,6 +38,7 @@ set(SRC
 set(SRC_HEADERS
   adaptive_sampling.h
   denoiser.h
+  denoiser_dlss.h
   denoiser_nlm.h
   nlm/defines.h
   nlm/features.h
@@ -78,6 +80,12 @@ set(LIB
   PRIVATE bf::dependencies::optional::openimagedenoise
   PRIVATE bf::dependencies::optional::openpgl
 )
+
+if(WITH_DLSS)
+  list(APPEND INC_SYS
+    ${DLSS_INCLUDE_DIR}
+  )
+endif()
 
 include_directories(${INC})
 include_directories(SYSTEM ${INC_SYS})

@@ -10,10 +10,12 @@
  * Parallel loops run on a small pool of threads: one fewer than the allowed number of threads,
  * the calling thread is the other one. A loop started while another one runs (inside its body,
  * or from another thread) runs serially on its thread. Task groups run their tasks right away, on
- * the thread that adds them. */
+ * the thread that adds them, except for deferred ones: they run on the thread that enqueues them,
+ * waiting for the group waits for them. */
 
 #include <algorithm>
 #include <atomic>
+#include <condition_variable>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -320,13 +322,86 @@ Value parallel_reduce(const Range &range,
 /** \name Arenas and Thread Control
  * \{ */
 
+/* A deferred task of a #task_group. It counts as finished when it is destroyed without running. */
+class task_handle {
+ public:
+  /* Outlives the task group: it may be destroyed as soon as its last task is finished. */
+  struct Pending {
+    std::mutex mutex;
+    std::condition_variable cond;
+    int tasks = 0;
+  };
+
+  task_handle() = default;
+  task_handle(std::function<void()> function, std::shared_ptr<Pending> pending)
+      : function_(std::move(function)), pending_(std::move(pending))
+  {
+    const std::lock_guard<std::mutex> lock(pending_->mutex);
+    pending_->tasks++;
+  }
+  task_handle(task_handle &&other) noexcept
+      : function_(std::move(other.function_)), pending_(std::move(other.pending_))
+  {
+  }
+  task_handle &operator=(task_handle &&other) noexcept
+  {
+    if (this != &other) {
+      finish();
+      function_ = std::move(other.function_);
+      pending_ = std::move(other.pending_);
+    }
+    return *this;
+  }
+  ~task_handle()
+  {
+    finish();
+  }
+
+  explicit operator bool() const
+  {
+    return pending_ != nullptr;
+  }
+
+  void compat_run()
+  {
+    if (pending_) {
+      function_();
+      finish();
+    }
+  }
+
+ private:
+  std::function<void()> function_;
+  std::shared_ptr<Pending> pending_;
+
+  void finish()
+  {
+    if (!pending_) {
+      return;
+    }
+    {
+      const std::lock_guard<std::mutex> lock(pending_->mutex);
+      pending_->tasks--;
+    }
+    pending_->cond.notify_all();
+    pending_.reset();
+  }
+};
+
 class task_arena {
  public:
   static constexpr int automatic = -1;
 
-  explicit task_arena(const int max_concurrency = automatic)
+  explicit task_arena(const int max_concurrency = automatic,
+                      const unsigned int /*reserved_for_masters*/ = 1)
       : max_concurrency_(max_concurrency > 0 ? max_concurrency : 0)
   {
+  }
+
+  void enqueue(task_handle &&task)
+  {
+    task_handle handle = std::move(task);
+    handle.compat_run();
   }
 
   template<typename F> auto execute(const F &f) -> decltype(f())
@@ -394,7 +469,7 @@ namespace compat {
 task_group *&current_task_group();
 }
 
-/* Runs the tasks right away, on the thread that adds them. */
+/* Runs the tasks right away, on the thread that adds them (see #task_handle for deferred ones). */
 class task_group {
  public:
   template<typename F> void run(F &&f)
@@ -409,8 +484,20 @@ class task_group {
     current = previous;
   }
 
+  template<typename F> task_handle defer(F &&f)
+  {
+    if (!pending_) {
+      pending_ = std::make_shared<task_handle::Pending>();
+    }
+    return task_handle(std::function<void()>(std::forward<F>(f)), pending_);
+  }
+
   void wait()
   {
+    if (pending_) {
+      std::unique_lock<std::mutex> lock(pending_->mutex);
+      pending_->cond.wait(lock, [this] { return pending_->tasks == 0; });
+    }
     canceled_ = false;
   }
 
@@ -426,6 +513,8 @@ class task_group {
 
  private:
   std::atomic<bool> canceled_ = false;
+  /* Only for groups with deferred tasks. */
+  std::shared_ptr<task_handle::Pending> pending_;
 };
 
 inline bool is_current_task_group_canceling()

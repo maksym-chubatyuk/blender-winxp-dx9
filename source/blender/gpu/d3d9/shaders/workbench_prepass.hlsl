@@ -56,9 +56,9 @@ VertOut vert(VertIn v)
 
 #ifdef TRANSPARENT
 /* WorldData, the integers are cavity_sample_start/end, matcap_orientation, use_specular. */
-// d3d9-ubo world_data ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff iiff ffff ffff ibfi ffff
+// d3d9-ubo world_data ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff ffff iiff ffff ffff ibbf ffff
 float4 world_data__4[13]; /* lights[4] (direction, specular, diffuse + wrap), ambient. */
-float4 world_data__20; /* matcap_orientation, use_specular, xray_alpha. */
+float4 world_data__20; /* matcap_orientation, use_specular, xray_mode, xray_alpha. */
 
 #  define LIGHT_DIR(i) world_data__4[(i) * 3].xyz
 #  define LIGHT_DIFF(i) world_data__4[(i) * 3 + 2]
@@ -66,7 +66,7 @@ float4 world_data__20; /* matcap_orientation, use_specular, xray_alpha. */
 
 float4 frag(VertOut v) : COLOR0
 {
-  float alpha = v.data.z * world_data__20.z;
+  float alpha = v.data.z * world_data__20.w;
 #  ifdef FLAT
   return float4(v.color, alpha);
 #  else

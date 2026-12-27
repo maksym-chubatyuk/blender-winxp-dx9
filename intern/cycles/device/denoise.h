@@ -11,8 +11,9 @@ CCL_NAMESPACE_BEGIN
 enum DenoiserType {
   DENOISER_OPTIX = 2,
   DENOISER_OPENIMAGEDENOISE = 4,
+  DENOISER_DLSS = 8,
   /* Cycles' non-local means denoiser (CPU), for builds without OpenImageDenoise (XP port). */
-  DENOISER_NLM = 8,
+  DENOISER_NLM = 16,
   DENOISER_NUM,
 
   DENOISER_NONE = 0,
@@ -31,8 +32,8 @@ enum DenoiserPass {
   DENOISER_PASS_NORMAL = 1 << 2,
   DENOISER_PASS_ROUGHNESS = 1 << 3,
   DENOISER_PASS_DEPTH = 1 << 4,
-  DENOISER_PASS_MOTION = 1 << 5,
-  DENOISER_PASS_BACKWARD_MOTION = 1 << 6,
+  DENOISER_PASS_BACKWARD_MOTION = 1 << 5,
+  DENOISER_PASS_SPECULAR_MOTION = 1 << 6,
 };
 
 using DenoiserPassMask = int;

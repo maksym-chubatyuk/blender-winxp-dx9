@@ -82,7 +82,7 @@ if(WITH_PYTHON)
   set(PYTHON_LIBRARY ${PYTHON_ROOT}/lib/libpython${PYTHON_VERSION}.dll.a)
   set(PYTHON_LIBRARIES ${PYTHON_LIBRARY})
   set(PYTHON_LIBPATH ${PYTHON_ROOT}/lib)
-  find_program(PYTHON_EXECUTABLE "python${PYTHON_VERSION}" "python3")
+  find_program(PYTHON_EXECUTABLE NAMES "python${PYTHON_VERSION}" "python3")
   unset(_PYTHON_VERSION_NO_DOTS)
 else()
   # Python executable is needed as part of the build-process.

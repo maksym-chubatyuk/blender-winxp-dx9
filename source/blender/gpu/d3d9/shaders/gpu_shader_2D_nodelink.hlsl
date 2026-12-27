@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: GPL-2.0-or-later */
 
 /**
- * Node editor links (cubic Bezier thick lines), see `gpu_shader_2D_nodelink.bsl.hh`.
+ * Node editor links (cubic Bezier thick lines), see `gpu_shader_nodelink.bsl.hh`.
  * The link of the drawn instance is copied from the `NodeLinkData` storage buffer.
  */
 

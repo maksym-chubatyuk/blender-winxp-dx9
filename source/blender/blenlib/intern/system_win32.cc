@@ -20,9 +20,9 @@
 #include "uri_convert.hh"
 #include "utfconv.hh"
 
-#include "BLI_string.h"
+#include "BLI_string.hh"
 
-#include "BLI_system.h" /* Own include. */
+#include "BLI_system.hh" /* Own include. */
 
 /* GetVersionEx is deprecated and also tends to lie about much of the information
  * it gives you. We should deal with that one day, but today is not that day. For
@@ -649,6 +649,15 @@ static HRESULT CALLBACK crash_dialog_callback(HWND /*hwnd*/,
           nullptr, L"open", data_ptr->filepath_crashlog_utf16, nullptr, nullptr, SW_SHOWNORMAL);
       return S_FALSE;
     case IDOK: {
+#if defined(__MINGW32__)
+      /* XP port: its problems are not for Blender's bug tracker. */
+      std::wstring link = L"https://github.com/maksym-chubatyuk/blender-winxp-dx9/issues/new?body=" +
+                          url_encode_wstring("**System**: " + get_os_info() +
+                                             "\n**GPU**: " + data_ptr->gpu_name +
+                                             "\n**Version**: " + data_ptr->build_version +
+                                             "\n\n**What happened, and how to reproduce it** "
+                                             "(attach the crash log):\n");
+#else
       /* Open the bug report form with pre-filled data. */
       /* clang-format off */
       std::wstring link =
@@ -659,13 +668,14 @@ static HRESULT CALLBACK crash_dialog_callback(HWND /*hwnd*/,
           L"&gpu=" + url_encode_wstring(data_ptr->gpu_name) +
           L"&broken_version=" + url_encode_wstring(data_ptr->build_version);
       /* clang-format on */
+#endif
       ShellExecuteW(nullptr, L"open", link.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
       return S_FALSE;
     }
     default:
       return S_FALSE;
   }
-  }
+}
 
 void BLI_windows_exception_show_dialog(const char *filepath_crashlog,
                                        const char *filepath_relaunch,
@@ -690,12 +700,7 @@ void BLI_windows_exception_show_dialog(const char *filepath_crashlog,
 
   TASKDIALOGCONFIG config = {0};
   const TASKDIALOG_BUTTON buttons[] = {{IDRETRY, L"Restart"},
-#if 0
-    /* This lead to a large influx of low quality reports on the tracker,
-     * and has been disabled for that reason, we can re-enable this when
-     * a better workflow has been established. */
-    {IDOK, L"Report a Bug"},
-#endif
+                                       {IDOK, L"Report a Bug"},
                                        {IDHELP, L"View Crash Log"},
                                        {IDCLOSE, L"Close"}};
 

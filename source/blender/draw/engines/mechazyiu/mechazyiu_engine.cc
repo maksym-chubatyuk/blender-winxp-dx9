@@ -29,7 +29,7 @@
 #include "BLI_math_matrix.hh"
 #include "BLI_math_vector.hh"
 #include "BLI_set.hh"
-#include "BLI_string.h"
+#include "BLI_string.hh"
 
 #include "BLT_translation.hh"
 
@@ -942,15 +942,15 @@ class Instance : public DrawEngine {
   int material_index_get(const Material *material)
   {
     return material_indices_.lookup_or_add_cb(material, [&]() {
-      MaterialData data = material_data_get(material);
-      for (gpu::Texture **texture : {data.texture,
+      MaterialData data = material_data_get(*DRW_manager_get(), material);
+      for (gpu::Texture *texture : {data.texture,
                                      data.normal_map.texture,
                                      data.roughness_map.texture,
                                      data.metallic_map.texture,
                                      data.coverage_map.texture})
       {
-        if (texture && *texture && textures_.add(*texture)) {
-          texture_bytes_ += int64_t(GPU_texture_width(*texture)) * GPU_texture_height(*texture) *
+        if (texture && textures_.add(texture)) {
+          texture_bytes_ += int64_t(GPU_texture_width(texture)) * GPU_texture_height(texture) *
                             4 * 4 / 3;
         }
       }
@@ -981,7 +981,7 @@ class Instance : public DrawEngine {
           "mat_params",
           float4(data.metallic, math::clamp(data.roughness, 0.045f, 1.0f), data.f0, table_index));
       if (kind != SURFACE_PLAIN) {
-        if (data.texture && *data.texture) {
+        if (data.texture) {
           sub.bind_texture("base_tx", data.texture, data.sampler);
         }
         else {
@@ -1191,7 +1191,7 @@ class Instance : public DrawEngine {
       const Material *material = BKE_object_material_get_eval(ob, i + 1);
       const int index = material_index_get(material);
       const MaterialData &data = materials_[index];
-      const bool textured = has_uv && data.texture && *data.texture;
+      const bool textured = has_uv && data.texture;
       const bool cutout = data.cutout() && has_uv;
       const SurfaceKind kind = (use_maps && data.has_maps()) ? SURFACE_MAPS :
                                (textured || cutout)          ? SURFACE_TEXTURE :
@@ -2409,10 +2409,11 @@ RenderEngineType DRW_engine_viewport_mechazyiu_type = {
     /*bake*/ nullptr,
     /*view_update*/ nullptr,
     /*view_draw*/ nullptr,
+    /*view_pause*/ nullptr,
+    /*view_resume*/ nullptr,
     /*update_script_node*/ nullptr,
     /*update_render_passes*/ &mechazyiu_render_update_passes,
     /*update_custom_camera*/ nullptr,
-    /*draw_engine*/ nullptr,
     /*rna_ext*/
     {
         /*data*/ nullptr,

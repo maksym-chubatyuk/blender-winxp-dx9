@@ -24,6 +24,10 @@ class D3D9IndexBuf : public IndexBuf {
   void bind_as_ssbo(uint /*binding*/) override {}
   void read(uint32_t *data) const override;
   void update_sub(uint start, uint len, const void *data) override;
+  void copy_sub(IndexBuf &source_buf,
+                uint source_first_index,
+                uint dest_first_index,
+                uint index_len) override;
 
   /** Upload if needed and return the device buffer of the source index buffer. */
   IDirect3DIndexBuffer9 *buffer_get();

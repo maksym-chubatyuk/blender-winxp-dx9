@@ -52,5 +52,14 @@ def url_from_blender():
         bpy.app.build_hash.decode('ascii'),
     )
 
+    # XP port: its problems are not for Blender's bug tracker.
+    if gpu_backend == 'D3D9':
+        return "https://github.com/maksym-chubatyuk/blender-winxp-dx9/issues/new?" + urllib.parse.urlencode({
+            "body": "**System**: {:s}\n**GPU**: {:s}\n**Version**: {:s}\n\n"
+            "**What happened, and how to reproduce it**:\n".format(
+                query_params["os"], query_params["gpu"], query_params["broken_version"],
+            ),
+        })
+
     query_str = urllib.parse.urlencode(query_params)
     return "https://redirect.blender.org/?" + query_str

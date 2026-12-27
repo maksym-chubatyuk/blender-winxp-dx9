@@ -55,7 +55,6 @@ class D3D9Texture : public Texture {
   void copy_to(Texture *dst, IndexRange mip_levels) override;
   void clear(double4 data) override;
   void swizzle_set(const char swizzle_mask[4]) override;
-  void mip_range_set(int min, int max) override;
   void read(int mip, eGPUDataFormat format, void *r_data) override;
 
   void update_sub(int mip,
@@ -115,7 +114,7 @@ class D3D9Texture : public Texture {
  protected:
   bool init_internal() override;
   bool init_internal(VertBuf *vbo) override;
-  bool init_internal(gpu::Texture *src, int mip_offset, int layer_offset, bool use_stencil) override;
+  bool init_internal(gpu::Texture *src, bool use_stencil) override;
 
  private:
   bool ensure_resource(bool render_target);
@@ -149,7 +148,6 @@ class D3D9Texture : public Texture {
   int64_t vram_bytes_ = 0;
   /** Texture views share the resource of their source. */
   D3D9Texture *source_ = nullptr;
-  int view_mip_offset_ = 0;
 };
 
 class D3D9PixelBuffer : public PixelBuffer {
