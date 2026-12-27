@@ -203,6 +203,11 @@ void D3D9Backend::capabilities_init()
   GCaps.max_texture_layers = 1;
   GCaps.max_textures = 16;
   GCaps.max_images = 0;
+  /* There is no compute, but this can't be zero: it's the step of the loops that split large
+   * dispatches (hair curves and Gaussian splats), they would never end. */
+  for (int &count : GCaps.max_work_group_count) {
+    count = 65535;
+  }
   GCaps.max_uniforms_vert = int(caps.MaxVertexShaderConst) * 4;
   GCaps.max_uniforms_frag = 32 * 4;
   GCaps.max_batch_indices = int(min_uu(caps.MaxVertexIndex, 0x7FFFFFFF));
