@@ -180,6 +180,14 @@ class D3D9Shader : public Shader {
   {
     return point_quads_;
   }
+  int clip_planes_slot_get() const
+  {
+    return clip_planes_slot_;
+  }
+  int view_slot_get() const
+  {
+    return view_slot_;
+  }
   /** The fragments write the select id instead of colors (see #D3D9Context::select_draw_begin). */
   bool select_output() const
   {
@@ -270,6 +278,9 @@ class D3D9Shader : public Shader {
   bool flat_color_ = false;
   bool alpha_test_ = false;
   bool point_quads_ = false;
+  /** Uniform buffer slots of the world space clip planes and of the view matrices, or -1. */
+  int clip_planes_slot_ = -1;
+  int view_slot_ = -1;
   int resource_id_stride_ = 1;
 
   /** CPU copy of the constant registers and the dirty register ranges. */

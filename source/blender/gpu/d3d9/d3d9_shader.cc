@@ -41,6 +41,12 @@ const D3D9ShaderBinary *d3d9_shader_binary_find(StringRefNull name)
       return &d3d9_shader_binaries[i];
     }
   }
+  /* The clipping region is cut by the fixed function clip planes (`D3D9Context::clip_planes_set`),
+   * the clipped variants need no shader of their own. */
+  constexpr StringRef clipped_suffix = "_clipped";
+  if (name.endswith(clipped_suffix)) {
+    return d3d9_shader_binary_find(std::string(name.substr(0, name.size() - clipped_suffix.size())));
+  }
   return nullptr;
 }
 
@@ -380,6 +386,12 @@ void D3D9Shader::init(const ShaderCreateInfo &info, bool /*is_codegen_only*/)
     const int64_t bracket = block_name.find('[');
     if (bracket != StringRef::not_found) {
       block_name = block_name.substr(0, bracket);
+    }
+    if (block_name == "drw_clipping_") {
+      clip_planes_slot_ = res.slot;
+    }
+    else if (block_name == "view_buf") {
+      view_slot_ = res.slot;
     }
     std::string types;
     if (binary->ubo_types) {

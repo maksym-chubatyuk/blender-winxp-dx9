@@ -14,6 +14,8 @@
 #include "BLI_hash.hh"
 #include "BLI_math_base_c.hh"
 #include "BLI_math_bits.hh"
+#include "BLI_math_matrix.hh"
+#include "BLI_math_vector.hh"
 
 #include "GHOST_IWindow.hh"
 
@@ -594,6 +596,8 @@ bool D3D9Context::draw_setup_impl()
     }
   }
 
+  clip_planes_set(*sh, state.state.clip_distances);
+
   t = d3d9_time_ms();
   sh->constants_upload(device);
   d3d9_frame_stats.constants_ms += d3d9_time_ms() - t;
@@ -611,6 +615,7 @@ void D3D9Context::state_invalidate()
   point_sprite_ = -1;
   flat_color_ = -1;
   alpha_test_ = -1;
+  clip_planes_enabled_ = -1;
   if (shader) {
     shader->bind(nullptr);
   }
@@ -748,6 +753,47 @@ void D3D9Context::select_draw_end()
     }
   }
   select_readback_->UnlockRect();
+}
+
+void D3D9Context::clip_planes_set(const D3D9Shader &sh, const int planes_num)
+{
+  uint32_t enabled = 0;
+  const int planes_slot = sh.clip_planes_slot_get();
+  const int view_slot = sh.view_slot_get();
+  if (planes_num > 0 && planes_slot >= 0 && planes_slot < D3D9_MAX_UBO_SLOTS && view_slot >= 0 &&
+      view_slot < D3D9_MAX_UBO_SLOTS)
+  {
+    const D3D9UniformBuf *planes_buf = bound_ubos[planes_slot];
+    const D3D9UniformBuf *view_buf = bound_ubos[view_slot];
+    if (planes_buf && view_buf && planes_buf->size_get() >= sizeof(float4) * planes_num &&
+        view_buf->size_get() >= sizeof(float4x4) * 4)
+    {
+      const float4 *planes = static_cast<const float4 *>(planes_buf->data_get());
+      /* #ViewMatrices: viewmat, viewinv, winmat, wininv. */
+      float4x4 view_matrices[4];
+      memcpy(view_matrices, view_buf->data_get(), sizeof(view_matrices));
+      const float4x4 clip_to_world = view_matrices[1] * view_matrices[3];
+      const float y_scale = reserved_constants_[0].x;
+      const float z_scale = reserved_constants_[0].y;
+      const float z_bias = reserved_constants_[0].z;
+      for (const int i : IndexRange(planes_num)) {
+        if (math::is_zero(planes[i])) {
+          continue;
+        }
+        /* From world space to the clip space of `gpu_position`. */
+        float4 plane = planes[i] * clip_to_world;
+        plane.y /= y_scale;
+        plane.w -= plane.z * z_bias / z_scale;
+        plane.z /= z_scale;
+        device->SetClipPlane(i, &plane.x);
+        enabled |= 1u << i;
+      }
+    }
+  }
+  if (clip_planes_enabled_ != int(enabled)) {
+    device->SetRenderState(D3DRS_CLIPPLANEENABLE, enabled);
+    clip_planes_enabled_ = int(enabled);
+  }
 }
 
 void D3D9Context::point_sprite_set(bool enable)
